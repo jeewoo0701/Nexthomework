@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>WebSocket 투표</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="p-6">
+  <h1 class="text-2xl font-bold mb-4">실시간 투표</h1>
+  <p>야구, 농구, 하키, 럭비, 축구 중 하나를 눌러 투표하세요.</p>
+
+  <div class="my-4 space-x-2">
+    <button onclick="vote('baseball')"   class="px-4 py-2 bg-blue-500 text-white rounded">야구</button>
+    <button onclick="vote('basketball')" class="px-4 py-2 bg-green-500 text-white rounded">농구</button>
+    <button onclick="vote('hockey')"     class="px-4 py-2 bg-purple-500 text-white rounded">하키</button>
+    <button onclick="vote('rugby')"      class="px-4 py-2 bg-orange-500 text-white rounded">럭비</button>
+    <button onclick="vote('soccer')"     class="px-4 py-2 bg-red-500 text-white rounded">축구</button>
+  </div>
+
+  <h2 class="font-semibold mb-2">결과</h2>
+  <div id="result" class="space-y-3"></div>
+
+  <script>
+    const ws = new WebSocket(`ws://${location.host}`);
+    const resultEl = document.getElementById('result');
+
+    // 새로고침 시 전체 표 초기화
+    ws.addEventListener('open', () => {
+      ws.send(JSON.stringify({ type: 'reset' }));
+    });
+
+    ws.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+      if (data.type === 'snapshot') {
+        render(data.votes);
+      }
+    };
+
+    function vote(key) {
+      ws.send(JSON.stringify({ type: 'vote', key }));
+    }
+
+    function render(votes) {
+      resultEl.innerHTML = '';
+      const total = Object.values(votes).reduce((a, b) => a + b, 0);
+
+      for (const [k, v] of Object.entries(votes)) {
+        const percent = total > 0 ? Math.round((v / total) * 100) : 0;
+
+        const container = document.createElement('div');
+        container.innerHTML = `
+          <div class="flex justify-between mb-1">
+            <span class="font-semibold">${k}</span>
+            <span>${v}표 (${percent}%)</span>
+          </div>
+          <div class="w-full bg-gray-200 rounded h-4">
+            <div class="bg-blue-500 h-4 rounded" style="width:${percent}%"></div>
+          </div>
+        `;
+        resultEl.appendChild(container);
+      }
+    }
+  </script>
+</body>
+</html>
